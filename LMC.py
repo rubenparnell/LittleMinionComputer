@@ -1,6 +1,5 @@
-#! /Library/Frameworks/Python.framework/Versions/3.8/bin/python3
-
 import array
+import ctypes
 import os
 import platform
 import random
@@ -22,7 +21,7 @@ result_available = threading.Event()
 
 def help_menu():
     # print "Open web browser to http://www.dur.ac.uk/m.j.r.bordewich/LMC.html!"
-    webbrowser.open('http://community.dur.ac.uk/m.j.r.bordewich/LMC.html', new=2)
+    webbrowser.open('https://community.dur.ac.uk/m.j.r.bordewich/LMC.html', new=2)
 
 
 def is_number(s):
@@ -272,7 +271,18 @@ class AssemblerGUI:
             self.text.config(font=('courier', 12, 'normal'))
             self.lineNos.config(font=('courier', 12, 'normal'))
         self.text.insert(tk.END, app.compileText)
+        self.line_nos_job = None
+        self.lineNos.bind('<Destroy>', self.stop_line_nos)
+        self.poll_line_nos()
+
+    def poll_line_nos(self):
         self.set_line_nos()
+        self.line_nos_job = self.frm.after(300, self.poll_line_nos)
+
+    def stop_line_nos(self, event=None):
+        if self.line_nos_job is not None:
+            self.frm.after_cancel(self.line_nos_job)
+            self.line_nos_job = None
 
     def yview(self, *args):
         # apply(self.lineNos.yview, args)
@@ -294,7 +304,6 @@ class AssemblerGUI:
             self.lineNos.delete(the_index)
             self.lineNos.insert(the_index, set_to)
         self.lineNos.config(state=tk.DISABLED)
-        self.frm.after(300, self.set_line_nos)
 
     def on_save(self):
         filename = filedialog.asksaveasfilename()
@@ -1447,8 +1456,8 @@ def on_open():
 
 
 def on_save():
-    filename = filedialog.asksaveasfilename(parent=root, defaultextension=".lmc", filetypes=[("LMC files", "*.lmc")], title='Save file as')
-    if filename is not None:
+    filename = filedialog.asksaveasfilename(defaultextension=".lmc", filetypes=[("LMC files", "*.lmc")], title='Save file as')
+    if filename:
         if filename.count('.') == 0:
             filename = filename + '.lmc'
         myfile = open(filename, 'w')
@@ -1471,9 +1480,11 @@ def on_save():
 
 def on_open_assembly():
     root.update()
-    myfile = filedialog.askopenfilename(parent=root, defaultextension='.txt', filetypes=[("LMC assembly", "*.txt"), ("All files", "*.*")], title='Choose a file to open')
+    myfile = filedialog.askopenfilename(defaultextension='.txt', filetypes=[("LMC assembly", "*.txt"), ("All files", "*.*")], title='Choose a file to open')
     time.sleep(0.1)
     root.update()
+    if not myfile:
+        return
     try:
         app.model.load_assembly(myfile)
         app.model.reset_program_counter()
@@ -1484,8 +1495,7 @@ def on_open_assembly():
 
 
 def on_open_editor():
-    editor = AssemblerGUI(root)
-    root.wait_window(editor.frm)
+    AssemblerGUI(root)
 
 
 if __name__ == '__main__':
@@ -1549,5 +1559,6 @@ if __name__ == '__main__':
     root.lift()
     root.call('wm', 'attributes', '.', '-topmost', True)
     root.after_idle(root.call, 'wm', 'attributes', '.', '-topmost', False)
-    os.system('''/usr/bin/osascript -e 'tell app "Finder" to set frontmost of process "Python" to true' ''')
+    if not getattr(sys, 'frozen', False):
+        os.system('''/usr/bin/osascript -e 'tell app "Finder" to set frontmost of process "Python" to true' ''')
     root.mainloop()
